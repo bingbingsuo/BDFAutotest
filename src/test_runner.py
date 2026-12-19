@@ -300,6 +300,34 @@ class TestRunner:
                 self.logger.warning("Failed to remove scratch directory %s", self.tmp_dir)
         return results
 
+    def _prepare_workdir(self, case: TestCase, env: Dict[str, str]) -> Path:
+        """Give every test a dedicated workdir and point BDF_WORKDIR at it.
+
+        Many BDF modules write FIXED-NAME files into the process cwd: the
+        CC/nrcc solver family (CCLVEC.DAT, CCRVEC.DAT, HDIAG.DAT, VECIN.DAT,
+        VECOUT.DAT, W?MBEJ.tmp, IABCI*.tmp, SABCDAB.tmp, WEFAM*.tmp,
+        bdfintegrals.data), BDFFRAG (fragment*, *.densdata), DL-FIND
+        (dlf_*.chk), SecScf (SecScf-unknown.ScratchFile) and fort.* units.
+        Sharing check_dir across concurrently running tests let them read or
+        overwrite each other's files mid-run: the amdcluster 2026-12-19 full
+        batch (max_parallel=4) killed test060's nrcc Davidson iterations with
+        exit 100 and a truncated 47/78-line CHECKDATA extract, while the same
+        test passes 78/78 in a clean solo workdir. Restart (two-stage) tests
+        were already isolated for the same reason (.bdfgeoopt_restart.h5);
+        now every test is.
+        """
+        workdir = self.check_dir / f"{case.name}_ws"
+        if workdir.exists():
+            shutil.rmtree(workdir)
+        workdir.mkdir(parents=True)
+        env["BDF_WORKDIR"] = str(workdir)
+        # bdfdrv resolves the input name relative to cwd, so the stage inputs
+        # must be present inside the dedicated workdir.
+        shutil.copy2(case.input_file, workdir / case.input_file.name)
+        if case.restart_input is not None:
+            shutil.copy2(case.restart_input, workdir / case.restart_input.name)
+        return workdir
+
     def _run_test_case(self, case: TestCase) -> TestResult:
         self.logger.info("Running test %s", case.name)
         case.log_file.parent.mkdir(parents=True, exist_ok=True)
@@ -322,22 +350,7 @@ class TestRunner:
             except OSError:
                 pass
 
-        # Two-stage (restart) cases run in a dedicated workdir subdirectory:
-        # the fixed-name restart snapshot (`.bdfgeoopt_restart.h5`) lives in
-        # BDF_WORKDIR, so sharing check_dir would let parallel native-optimizer
-        # tests overwrite each other's snapshot mid-run.
-        if case.restart_input is not None:
-            workdir = self.check_dir / f"{case.name}_ws"
-            if workdir.exists():
-                shutil.rmtree(workdir)
-            workdir.mkdir(parents=True)
-            env["BDF_WORKDIR"] = str(workdir)
-            # bdfdrv resolves the input name relative to cwd, so both stages
-            # need their inputs present inside the dedicated workdir.
-            shutil.copy2(case.input_file, workdir / case.input_file.name)
-            shutil.copy2(case.restart_input, workdir / case.restart_input.name)
-        else:
-            workdir = self.check_dir
+        workdir = self._prepare_workdir(case, env)
 
         # Run BDF so that its stdout/stderr are written directly to the per-test
         # log file in the working directory.
