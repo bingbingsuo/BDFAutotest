@@ -87,6 +87,11 @@ class ResultComparator:
             # vs OMP=8, amdcluster 2026-12-19). Same class as sibling
             # EOMEECCSDF. bbsuo20261219
             "CHECKDATA:NRCC:EOMEECCSDS": 5.0e-6,     # obs 1.0e-6 (test060)
+            # REM:VECT prints 5-decimal rounded components; no table entry
+            # meant exact-text match, so a 1-ulp rounding drift failed
+            # (test123: 0.68443 vs 0.68444, flaky across amdcluster runs
+            # 2026-12-19). tol 2e-5 = one rounding step. bbsuo20261219
+            "CHECKDATA:REM:VECT": 2.0e-5,            # obs 1 ulp (test123)
             "CHECKDATA:RT-LR:DELTA_DIP": 1.0e-7,     # obs 1.2e-8 (test133)
             "CHECKDATA:SOBEDA:ELS": 5.0e-3,          # obs 1.0e-3 (test160)
             "CHECKDATA:SOC:ENERGY": 1.0e-2,          # obs 4.8e-3 (test107/130) [watch]
