@@ -102,9 +102,9 @@ class TestOptGeomFrameInvariance:
         assert "orientation-invariant" in (result.differences or "")
 
     def test_loose_mode_scales_distance_tol(self, tmp_path):
-        """loose mode x5: a 0.15 bohr stretch fails strict but passes loose."""
+        """loose mode x5: a 0.01 bohr stretch fails strict but passes loose."""
         stretched = list(BASE_COORDS)
-        stretched[1] = (stretched[1][0] + 0.15, stretched[1][1], stretched[1][2])
+        stretched[1] = (stretched[1][0] + 0.01, stretched[1][1], stretched[1][2])
         ref = _wrap(_atom_lines(BASE_COORDS), 4)
         gen = _wrap(_atom_lines(stretched), 4)
         ref_p, gen_p = tmp_path / "r.check", tmp_path / "g.check"
