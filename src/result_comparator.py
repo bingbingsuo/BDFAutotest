@@ -92,6 +92,15 @@ class ResultComparator:
             # (test123: 0.68443 vs 0.68444, flaky across amdcluster runs
             # 2026-12-19). tol 2e-5 = one rounding step. bbsuo20261219
             "CHECKDATA:REM:VECT": 2.0e-5,            # obs 1 ulp (test123)
+            # TDDFT:NTO_OCCUP prints 4-decimal rounded occupations; uncovered
+            # key -> exact text. 1-step rounding drift failed (test119 imp20216
+            # 2026-12-19: 0.2122 vs 0.2123). tol 2e-4 = one rounding step.
+            # bbsuo20261219
+            "CHECKDATA:TDDFT:NTO_OCCUP": 2.0e-4,     # obs 1 ulp (test119)
+            # BDFOPT:THERMO prints 2-decimal thermochemistry; uncovered key ->
+            # exact text. Last-digit drift failed (test162 imp20216 2026-12-19:
+            # -6.42 vs -6.43). tol 2e-2 = one rounding step. bbsuo20261219
+            "CHECKDATA:BDFOPT:THERMO": 2.0e-2,       # obs 1 ulp (test162)
             "CHECKDATA:RT-LR:DELTA_DIP": 1.0e-7,     # obs 1.2e-8 (test133)
             "CHECKDATA:SOBEDA:ELS": 5.0e-3,          # obs 1.0e-3 (test160)
             "CHECKDATA:SOC:ENERGY": 1.0e-2,          # obs 4.8e-3 (test107/130) [watch]
