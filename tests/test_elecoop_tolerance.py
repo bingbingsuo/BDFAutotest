@@ -17,6 +17,7 @@ from src.result_comparator import ResultComparator  # noqa: E402
 def _compare(tmp_path: Path, gen_line: str, ref_line: str, mode: str = "strict"):
     gen = tmp_path / "gen.check"
     ref = tmp_path / "ref.check"
+    gen.parent.mkdir(parents=True, exist_ok=True)
     gen.write_text(gen_line + "\n")
     ref.write_text(ref_line + "\n")
     return ResultComparator(mode=mode).compare_check_files(gen, ref)
@@ -61,7 +62,7 @@ def test_zero_reference_uses_absolute_floor(tmp_path):
     assert small.matched  # abs 20 <= 50
 
     big = _compare(
-        tmp_path / "b",
+        tmp_path / "big",
         "CHECKDATA:ELECOUP:ECOUPINT:             80.0",
         "CHECKDATA:ELECOUP:ECOUPINT:              0.0",
     )
