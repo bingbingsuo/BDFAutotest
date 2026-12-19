@@ -326,6 +326,17 @@ class TestRunner:
         shutil.copy2(case.input_file, workdir / case.input_file.name)
         if case.restart_input is not None:
             shutil.copy2(case.restart_input, workdir / case.restart_input.name)
+        # plotspec-style "% $BDFHOME/sbin/plotspec.py ... $BDFTASK" helpers run
+        # with cwd = this workdir and read the streamed stdout log as
+        # "$BDFTASK.log". The canonical log lives at check_dir/<name>.log for
+        # CHECKDATA extraction and archiving; expose it inside the workdir via
+        # a symlink (observed: test119/test149 plotspec stages aborted with
+        # "cannot open the BDF output file!" when the log was only in
+        # check_dir, amdcluster 2026-12-19 rerun).
+        try:
+            (workdir / case.log_file.name).symlink_to(case.log_file.resolve())
+        except OSError:
+            pass
         return workdir
 
     def _run_test_case(self, case: TestCase) -> TestResult:

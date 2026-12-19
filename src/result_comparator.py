@@ -82,6 +82,11 @@ class ResultComparator:
             "CHECKDATA:HESS:GS": 1.0e-2,             # obs 3.6e-3 (test138) [watch]
             "CHECKDATA:BDFOPT:CONVERGE": 5.0e-4,     # obs 7.5e-5 (test136)
             "CHECKDATA:NRCC:EOMEECCSDF": 5.0e-6,     # obs 1.0e-6 (test060)
+            # EOMEECCSDS (singlet) has no table entry -> exact text match made
+            # a 1-ulp drift fail (test060: 0.573622 vs ref 0.573623, OMP=16
+            # vs OMP=8, amdcluster 2026-12-19). Same class as sibling
+            # EOMEECCSDF. bbsuo20261219
+            "CHECKDATA:NRCC:EOMEECCSDS": 5.0e-6,     # obs 1.0e-6 (test060)
             "CHECKDATA:RT-LR:DELTA_DIP": 1.0e-7,     # obs 1.2e-8 (test133)
             "CHECKDATA:SOBEDA:ELS": 5.0e-3,          # obs 1.0e-3 (test160)
             "CHECKDATA:SOC:ENERGY": 1.0e-2,          # obs 4.8e-3 (test107/130) [watch]

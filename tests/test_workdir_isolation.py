@@ -56,6 +56,9 @@ def test_single_stage_runs_in_dedicated_workdir(tmp_path):
     assert env["BDF_WORKDIR"] == str(workdir)
     # Stage input is copied into the workdir (bdfdrv resolves it vs cwd).
     assert (workdir / "test001.inp").read_text().startswith("%COMPASS")
+    # The streamed stdout log is exposed inside the workdir (plotspec reads
+    # "$BDFTASK.log" from its cwd).
+    assert (workdir / "test001.log").is_symlink()
     # Restart input is NOT copied for single-stage cases.
     assert not (workdir / "test001.res.inp").exists()
 
