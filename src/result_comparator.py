@@ -3,6 +3,7 @@ Compare test outputs against reference data
 """
 
 import difflib
+import math
 from pathlib import Path
 from typing import Optional, Dict, Tuple, List
 
@@ -123,6 +124,19 @@ class ResultComparator:
         # bbsuo20261219
         self.elecoup_abs_tol = 50.0  # cm^-1
 
+        # BDFOPT:OPTGEOM blocks are compared orientation-invariantly (sorted
+        # all-pairs distance multiset), because the reported frame is a
+        # data-passing CONVENTION, not physics: the bdfopt rework unified the
+        # text/H5 parent-frame contract (fac9129b1 WEAK fix + 90ce3bf62), and
+        # inertia-eigenvector sign/degeneracy flips can still rotate the
+        # printed coordinates between runs while the structure is unchanged.
+        # The bohr-scale tolerance covers optimizer endpoint noise across
+        # platforms (observed 1e-4..4.1e-3 bohr on test118/147/153,
+        # 2026-12-19 two-platform check; user ruling: "结构没变，只是取向改变").
+        # The per-line 1.1e-4 table entry above remains as the fallback for
+        # files where the block path does not apply. bbsuo20261219
+        self.bdfopt_optgeom_dist_tol = 5.0e-3
+
         # Apply tolerance scaling based on mode
         scale_map = scale_map or {"strict": 1.0, "loose": 5.0}
         scale = scale_map.get(mode, 1.0)
@@ -132,6 +146,7 @@ class ResultComparator:
             # Optionally scale ELECOUP tolerances as well
             self.elecoup_relative_tol *= scale
             self.elecoup_abs_tol *= scale
+            self.bdfopt_optgeom_dist_tol *= scale
 
     def compare_check_files(self, generated: Path, reference: Path) -> ComparisonResult:
         """
@@ -169,7 +184,26 @@ class ResultComparator:
 
         mismatches: List[str] = []
 
+        # --- BDFOPT:OPTGEOM frame-invariant block comparison -----------------
+        # Optimized-geometry CHECKDATA blocks are raw Cartesian coordinates in
+        # the standard-orientation frame, whose choice is a data-passing
+        # convention (bdfopt text/H5 parent-frame contract, 90ce3bf62; the
+        # 2026-11-24 test003/120 bifurcation case proved both channels
+        # converge to the same minimum with identical internal coordinates
+        # while check's line-by-line Cartesian comparison flagged the frame
+        # difference as FAILED). Compare the block orientation-invariantly:
+        # sorted all-pairs distance multiset with a bohr-scale tolerance that
+        # covers optimizer endpoint noise across platforms (observed
+        # 1e-4..4.1e-3 bohr on test118/147/153, 2026-12-19). Lines consumed
+        # by the block are excluded from the per-line loop below; when the
+        # block path does not apply (no coordinate lines, index sets differ,
+        # unparsable lines) the ordinary per-line path stays in charge.
+        # bbsuo20261219
+        optgeom_handled = self._compare_optgeom_block(gen_lines, ref_lines, mismatches)
+
         for idx, (g_line, r_line) in enumerate(zip(gen_lines, ref_lines), start=1):
+            if idx in optgeom_handled:
+                continue
             g_norm = " ".join(g_line.split())
             r_norm = " ".join(r_line.split())
 
@@ -283,6 +317,81 @@ class ResultComparator:
             differences="CHECKDATA comparison failed:\n" + "\n".join(mismatches),
             details={"mismatch_count": len(mismatches)},
         )
+
+    @staticmethod
+    def _parse_optgeom_coords(lines: List[str]) -> Dict[int, Tuple[float, float, float]]:
+        """
+        Collect BDFOPT:OPTGEOM coordinate lines.
+
+        Returns {1-based line index: (x, y, z)}. Lines whose trailing tokens
+        do not yield three floats are ignored (they fall through to the
+        ordinary per-line comparison).
+        """
+        coords: Dict[int, Tuple[float, float, float]] = {}
+        for idx, line in enumerate(lines, start=1):
+            norm = " ".join(line.split())
+            if not norm.startswith("CHECKDATA:BDFOPT:OPTGEOM"):
+                continue
+            vals: List[float] = []
+            for token in norm.split()[1:]:
+                try:
+                    vals.append(float(token))
+                except ValueError:
+                    # Fortran D-exponent (e.g. 0.16D-05)
+                    try:
+                        vals.append(float(token.replace("D", "E").replace("d", "e")))
+                    except ValueError:
+                        continue
+            if len(vals) >= 3:
+                coords[idx] = (vals[-3], vals[-2], vals[-1])
+        return coords
+
+    def _compare_optgeom_block(
+        self,
+        gen_lines: List[str],
+        ref_lines: List[str],
+        mismatches: List[str],
+    ) -> set:
+        """
+        Orientation-invariant comparison of the BDFOPT:OPTGEOM coordinate
+        blocks: sorted all-pairs distance multiset with
+        self.bdfopt_optgeom_dist_tol (bohr).
+
+        Returns the set of 1-based line indices consumed by the block
+        comparison (empty when the block path does not apply, so the
+        ordinary per-line path stays in charge). On failure, a single
+        block-level mismatch is appended to `mismatches`.
+        """
+        g_coords = self._parse_optgeom_coords(gen_lines)
+        r_coords = self._parse_optgeom_coords(ref_lines)
+        if not g_coords or not r_coords or set(g_coords) != set(r_coords):
+            return set()
+        idxs = sorted(g_coords)
+        pts_g = [g_coords[i] for i in idxs]
+        pts_r = [r_coords[i] for i in idxs]
+
+        def distances(pts):
+            ds = []
+            for a in range(len(pts)):
+                for b in range(a + 1, len(pts)):
+                    ds.append(
+                        math.sqrt(sum((pts[a][k] - pts[b][k]) ** 2 for k in range(3)))
+                    )
+            ds.sort()
+            return ds
+
+        g_d = distances(pts_g)
+        r_d = distances(pts_r)
+        worst = max((abs(a - b) for a, b in zip(g_d, r_d)), default=0.0)
+        if worst <= self.bdfopt_optgeom_dist_tol:
+            return set(idxs)
+        mismatches.append(
+            f"BDFOPT:OPTGEOM block differs beyond orientation-invariant "
+            f"distance tolerance {self.bdfopt_optgeom_dist_tol} bohr "
+            f"(max |dd| = {worst:.2e} over {len(g_d)} atom-pair distances; "
+            f"frames are a data-passing convention, bbsuo20261219)"
+        )
+        return set(idxs)
 
     @staticmethod
     def _extract_last_float(gen: str, ref: str) -> Tuple[float, float, bool]:
