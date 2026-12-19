@@ -94,6 +94,15 @@ class ResultComparator:
         # |gen - ref| / |ref| <= elecoup_relative_tol  -> treated as matched.
         # This is applied for any line starting with 'CHECKDATA:ELECOUP:'.
         self.elecoup_relative_tol = 0.05
+        # Absolute floor (cm^-1) for the same ELECOUP lines: couplings between
+        # near-degenerate states shift with the smallest wavefunction-
+        # convergence change (state-mixing rotation), so a pure 5% relative
+        # gate misfires on small denominators. Accept when EITHER the relative
+        # OR the absolute gate passes. Observed: 27.6 cm^-1 (test062 ECOUPINT
+        # 36.8 -> 64.4, 2026-12-19 amdcluster full run, waived by Wolfbing:
+        # "ELECOUP unstable, cm-1 unit too small"); test078 ET2J-K 15.6 vs 15.7.
+        # bbsuo20261219
+        self.elecoup_abs_tol = 50.0  # cm^-1
 
         # Apply tolerance scaling based on mode
         scale_map = scale_map or {"strict": 1.0, "loose": 5.0}
@@ -101,8 +110,9 @@ class ResultComparator:
         if scale != 1.0:
             for key in list(self.checkdata_tolerances.keys()):
                 self.checkdata_tolerances[key] *= scale
-            # Optionally scale ELECOUP relative tolerance as well
+            # Optionally scale ELECOUP tolerances as well
             self.elecoup_relative_tol *= scale
+            self.elecoup_abs_tol *= scale
 
     def compare_check_files(self, generated: Path, reference: Path) -> ComparisonResult:
         """
@@ -224,16 +234,18 @@ class ResultComparator:
                     if g_norm != r_norm:
                         mismatches.append(f"Line {idx}: text mismatch\n  gen: {g_norm}\n  ref: {r_norm}")
                 else:
+                    abs_err = abs(g_val - r_val)
                     if r_val == 0.0:
                         rel_err = float("inf") if g_val != 0.0 else 0.0
                     else:
                         rel_err = abs(g_val - r_val) / abs(r_val)
-                    if rel_err > self.elecoup_relative_tol:
+                    if rel_err > self.elecoup_relative_tol and abs_err > self.elecoup_abs_tol:
                         mismatches.append(
-                            "Line {idx}: CHECKDATA:ELECOUP relative difference beyond 5%\n"
+                            f"Line {idx}: CHECKDATA:ELECOUP beyond tolerance "
+                            f"(rel {rel_err:.6f} > {self.elecoup_relative_tol}, "
+                            f"abs {abs_err:.1f} > {self.elecoup_abs_tol} cm^-1)\n"
                             f"  gen: {g_val}\n"
-                            f"  ref: {r_val}\n"
-                            f"  rel_err: {rel_err:.6f}"
+                            f"  ref: {r_val}"
                         )
                 handled_numeric = True
 

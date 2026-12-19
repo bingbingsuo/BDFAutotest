@@ -464,7 +464,7 @@ If you run into problems (git/SSH issues, setup or build failures, LLM connectiv
 - **Numerical Comparison**: 
   - Per-key absolute tolerances for different CHECKDATA types
   - Multi-value comparison for complex data (e.g., GRAD:GS+EX, BDFOPT:OPTGEOM)
-  - Relative tolerance for ELECOUP data
+  - Relative (5%) OR absolute (50 cm^-1) tolerance for ELECOUP couplings
   - Strict/loose tolerance modes
 - **Environment Management**: 
   - BDFHOME, BDF_TMPDIR, OMP settings

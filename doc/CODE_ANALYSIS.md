@@ -120,7 +120,7 @@ LLMAnalysis(summary, suggestions, raw_response)
 ### 5.3 CHECKDATA 比较（result_comparator.py）
 - 硬编码容差表 `checkdata_tolerances`（HF 能量 2e-8、GRAD 2e-5、TDDFT 2e-4、FREQ 1.0 等）。
 - 多值键（GRAD/NAC/OPTGEOM/HESSIAN/FREQ）逐 float 比较；其余只比"最后一个 float"。
-- ELECOUP 用 5% 相对容差。
+- ELECOUP 用 5% 相对容差或 50 cm^-1 绝对容差（任一通过即算过；耦合矩阵元对波函数收敛敏感，见 bbsuo20261219）。
 - `tolerance_mode=loose` 把所有容差 ×5。
 - **SO2EINT 行完全跳过**（XUANYUAN 模块的二电子积分，平台相关）。
 - `compare_text_files` / `compare_numeric` / `_parse_floats` 已无人调用——遗留 API。
