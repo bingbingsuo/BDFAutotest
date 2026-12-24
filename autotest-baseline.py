@@ -3,42 +3,62 @@
 
 用法:
   autotest-baseline.py save <report.json>    # master 合并后：从报告存基线
-  autotest-baseline.py diff <report.json>    # PR 分支预演后：与基线三标准比对
+  autotest-baseline.py diff <report.json>    # 合并请求分支预演后：与基线三标准比对
 
 对齐标准（全部满足才算通过）:
   1. 测试总数不减（新增测试为加分项）
   2. 原通过项不得转失败（含测试消失）——任何一条即视为引入错误
   3. 已知失败清单不扩大
+
+报告格式自适应（两代 format 都支持）:
+  - 全量格式: tests[] 含全部测试（每项有 success 字段）
+  - imp20214 格式: tests[] 只含失败项（success 全 False），通过数在 summary.passed
 """
 import json, sys, os, time
 
-BASELINE = os.path.expanduser('~/work/bdf/BDFAutotest/master-baseline.json')
+# 基线与脚本同目录（imp20216: ~/work/bdf/BDFAutotest/；imp20214: ~/work/BDFAutotest/）
+BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'master-baseline.json')
 
 def load(report_path):
     with open(report_path) as f:
         return json.load(f)
 
-def tests_map(d):
-    return {t['name']: t for t in d.get('tests', []) if 'name' in t}
+def parse_report(d):
+    """返回 (total, {name: details}, failed_names)"""
+    tests = d.get('tests', [])
+    has_pass = any(t.get('success') for t in tests)
+    if has_pass:
+        # 全量格式
+        tm = {t['name']: t for t in tests if 'name' in t}
+        fails = {n for n, t in tm.items() if not t.get('success')}
+        return len(tm), tm, fails
+    # imp20214 格式：失败项列表 + summary 计数
+    summary = d.get('summary') or {}
+    total = summary.get('total_tests', summary.get('total'))
+    if total is None:
+        total = summary.get('passed', 0) + summary.get('failed', 0)
+    fails_d = {t['name']: t for t in tests if 'name' in t}
+    return total, fails_d, set(fails_d)
 
 def save(report_path):
     d = load(report_path)
-    tm = tests_map(d)
+    total, tm, fails = parse_report(d)
+    n_fail = len(fails)
     baseline = {
         'baseline_of': 'master',
+        'report_format': 'failed-only' if all(not t.get('success') for t in d.get('tests', [{'success': True}])) else 'full',
         'source_report': os.path.basename(report_path),
         'source_timestamp': d.get('timestamp'),
         'saved_at': time.strftime('%Y-%m-%d %H:%M:%S'),
-        'total': len(tm),
+        'total': total,
         'tests': tm,
     }
     with open(BASELINE, 'w') as f:
         json.dump(baseline, f, ensure_ascii=False, indent=1)
-    fails = sorted(n for n, t in tm.items() if not t.get('success'))
     print(f"✓ 基线已存: {BASELINE}")
-    print(f"  来源: {d.get('timestamp')} | 测试 {len(tm)} 项 | 通过 {len(tm)-len(fails)} | 失败 {len(fails)}")
+    print(f"  来源: {d.get('timestamp')} | 测试 {total} 项 | 通过 {total-n_fail} | 失败 {n_fail}")
     if fails:
-        print(f"  已知失败清单: {', '.join(fails)}")
+        print(f"  已知失败清单 ({n_fail}): {', '.join(sorted(fails))}")
 
 def diff(report_path):
     d = load(report_path)
@@ -47,26 +67,31 @@ def diff(report_path):
         sys.exit(2)
     b = json.load(open(BASELINE))
     bt = b.get('tests', {})
-    nt = tests_map(d)
+    b_full = any(t.get('success') for t in bt.values())
+    base_fails = {n for n, t in bt.items() if not t.get('success')} if b_full else set(bt)
+    ntotal, ntm, new_fails = parse_report(d)
     issues = []
     # 标准1: 总数不减
-    if len(nt) < b.get('total', 0):
-        issues.append(f"标准1失败: 测试总数减少 {b.get('total')} → {len(nt)}")
-    # 标准2: 原通过项不得转失败（含消失）
-    for name, old in bt.items():
-        if name not in nt:
-            issues.append(f"标准2失败: 测试消失（基线中存在）: {name}")
-        elif old.get('success') and not nt[name].get('success'):
-            comp = (nt[name].get('comparison') or {}).get('differences', '')[:150]
-            issues.append(f"标准2失败: 原通过转失败: {name}\n    {comp}")
-    # 标准3: 已知失败清单不扩大
-    base_fails = {n for n, t in bt.items() if not t.get('success')}
-    new_fails = {n for n, t in nt.items() if not t.get('success')}
+    if ntotal is not None and ntotal < b.get('total', 0):
+        issues.append(f"标准1失败: 测试总数减少 {b.get('total')} → {ntotal}")
+    if b_full:
+        # 基线是全量格式：可逐项核对消失与转失败
+        for name in bt:
+            if name not in ntm:
+                issues.append(f"标准2失败: 测试消失（基线中存在）: {name}")
+        for name in base_fails & set(ntm):
+            comp = (ntm[name].get('comparison') or {}).get('differences', '')[:150]
+            # 全量基线里该项基线就是失败的，不算转失败
+            if bt.get(name, {}).get('success'):
+                issues.append(f"标准2失败: 原通过转失败: {name}\n    {comp}")
+    # 标准2/3: 失败集合不得扩大（failed-only 格式的主要判据）
     expanded = new_fails - base_fails
     if expanded:
-        issues.append(f"标准3失败: 新增失败（基线之外）: {', '.join(sorted(expanded))}")
+        for name in sorted(expanded):
+            comp = (ntm[name].get('comparison') or {}).get('differences', '')[:150]
+            issues.append(f"标准2/3失败: 新增失败（基线通过项转失败）: {name}\n    {comp}")
     # 输出
-    print(f"基线: {b.get('total')}项（通过 {b.get('total')-len(base_fails)}）| 新结果: {len(nt)}项（通过 {len(nt)-len(new_fails)}）")
+    print(f"基线: {b.get('total')}项（失败 {len(base_fails)}）| 新结果: {ntotal}项（失败 {len(new_fails)}）")
     if issues:
         print("❌ 未对齐:")
         for i in issues:
