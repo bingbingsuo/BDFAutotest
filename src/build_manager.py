@@ -254,6 +254,28 @@ class BuildManager:
         preserve_build = self.build_cfg.get("preserve_build", False)
         if self.build_dir.exists():
             if preserve_build:
+                cache_file = self.build_dir / "CMakeCache.txt"
+                if cache_file.exists():
+                    # Incremental path: upstream ./setup hard-aborts when a
+                    # configured build directory already exists. With
+                    # preserve_build=true we skip configure here and let the
+                    # subsequent make (CompileManager) auto-reconfigure when
+                    # CMakeLists.txt changed on the checked-out branch.
+                    self.logger.info(
+                        "Preserving existing build directory at %s (CMakeCache.txt present; skipping ./setup, make will reconfigure)",
+                        self.build_dir,
+                    )
+                    return BuildResult(
+                        success=True,
+                        command=[],
+                        cwd=str(self.source_dir),
+                        exit_code=0,
+                        stdout="(skipped ./setup: existing CMakeCache.txt; incremental make follows)",
+                        stderr="",
+                        duration=0.0,
+                        build_dir=self.build_dir,
+                        metadata={"skipped": "existing-cache"},
+                    )
                 self.logger.info("Preserving existing build directory at %s (preserve_build=true)", self.build_dir)
             else:
                 self.logger.info("Removing existing build directory at %s", self.build_dir)
