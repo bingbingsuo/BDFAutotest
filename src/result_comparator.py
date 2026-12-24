@@ -87,6 +87,7 @@ class ResultComparator:
             # a 1-ulp drift fail (test060: 0.573622 vs ref 0.573623, OMP=16
             # vs OMP=8, amdcluster 2026-12-19). Same class as sibling
             # EOMEECCSDF. bbsuo20261219
+            "CHECKDATA:NRCC:EOMIPCCSD": 5.0e-6,      # obs 1.0e-6 (test060, 2026-12-14 wolfbing: last-digit boundary flake; imp20214 local carry-back not yet upstream)
             "CHECKDATA:NRCC:EOMEECCSDS": 5.0e-6,     # obs 1.0e-6 (test060)
             # REM:VECT prints 5-decimal rounded components; no table entry
             # meant exact-text match, so a 1-ulp rounding drift failed
