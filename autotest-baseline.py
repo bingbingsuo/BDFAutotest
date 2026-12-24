@@ -80,7 +80,7 @@ def diff(report_path):
             if name not in ntm:
                 issues.append(f"标准2失败: 测试消失（基线中存在）: {name}")
         for name in base_fails & set(ntm):
-            comp = (ntm[name].get('comparison') or {}).get('differences', '')[:150]
+            comp = ((ntm[name].get('comparison') or {}).get('differences') or '')[:150]
             # 全量基线里该项基线就是失败的，不算转失败
             if bt.get(name, {}).get('success'):
                 issues.append(f"标准2失败: 原通过转失败: {name}\n    {comp}")
@@ -88,7 +88,7 @@ def diff(report_path):
     expanded = new_fails - base_fails
     if expanded:
         for name in sorted(expanded):
-            comp = (ntm[name].get('comparison') or {}).get('differences', '')[:150]
+            comp = ((ntm[name].get('comparison') or {}).get('differences') or '')[:150]
             issues.append(f"标准2/3失败: 新增失败（基线通过项转失败）: {name}\n    {comp}")
     # 输出
     print(f"基线: {b.get('total')}项（失败 {len(base_fails)}）| 新结果: {ntotal}项（失败 {len(new_fails)}）")
