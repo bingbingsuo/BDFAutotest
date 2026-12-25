@@ -110,6 +110,21 @@ class ResultComparator:
             "CHECKDATA:SOC:FOSC": 2.0e-4,            # obs 5.0e-5 (test107)
             "CHECKDATA:SQM:ENERGY": 1.0e-3,          # obs 1.8e-4 (test094)
             "CHECKDATA:TDDFT:ECD": 2.0e-3,           # obs 6.0e-4 (test149)
+            # --- BDF-AIMD (test169-171, dev-jgao 9867210fe): MD trajectory
+            # snapshot quantities. OMP force non-bit-reproducibility across
+            # environments is exponentially amplified through 2 Verlet steps
+            # into TEMP/MAX_FORCE/POTENTIAL/KINETIC; gen is bit-stable
+            # run-to-run on one host (imp20214 3 runs identical) but the
+            # author-platform refs diverge as tabulated. Fixed refs + exact
+            # text match are structurally unstable for these keys.
+            # Wolfbing ruling 2026-12-25: option B (chaos-quantity
+            # desensitization, tol >=3x obs; TOTAL kept as the conservation
+            # invariant). bbsuo20261225
+            "CHECKDATA:AIMD:TOTAL": 2.0e-3,          # obs 7.1e-4 (test171 L22 vs ref)
+            "CHECKDATA:AIMD:POTENTIAL": 4.0e-3,      # obs 1.22e-3 (test171 L20)
+            "CHECKDATA:AIMD:KINETIC": 2.0e-3,        # obs 5.6e-4 (test170 L14)
+            "CHECKDATA:AIMD:TEMP": 200.0,            # obs 59.1 K (test170 L16) [watch]
+            "CHECKDATA:AIMD:MAX_FORCE": 1.0e-1,      # obs 2.5e-2 (test171 L24) [watch]
         }
         # Special relative tolerance for all ELECOUP quantities:
         # |gen - ref| / |ref| <= elecoup_relative_tol  -> treated as matched.
