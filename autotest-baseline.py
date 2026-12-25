@@ -44,6 +44,23 @@ def save(report_path):
     d = load(report_path)
     total, tm, fails = parse_report(d)
     n_fail = len(fails)
+    # 硬校验（SOP §6.2）：master 基线源报告必须来自 master 树。
+    # 判据：条目 command 路径含 /work/bdf-pkg-master/ 才是 master 树；
+    # 含 /work/bdf-pkg-full/（worktree 根为 dev 树）→ 拒存。
+    # 注：master 安装路径 build/bdf-pkg-full/… 同时含两个串，以 worktree 根为准。
+    cmds = [t.get('command', [''])[0] if isinstance(t.get('command'), list) else str(t.get('command', ''))
+            for t in tm.values()]
+    cmds = [c for c in cmds if c]
+    if cmds:
+        has_master = any('/work/bdf-pkg-master/' in c for c in cmds)
+        has_dev = any('/work/bdf-pkg-full/' in c and '/work/bdf-pkg-master/' not in c for c in cmds)
+        if has_dev and not has_master:
+            print("❌ 拒存：报告条目 command 指向 dev 树（/work/bdf-pkg-full/），master 基线只能存自 master 树报告（reports-imp20214-master/）。详见值守SOP §6.2。")
+            sys.exit(2)
+        if not has_master:
+            print("⚠ 无法确认报告来自 master 树（command 无 /work/bdf-pkg-master/ 标记）——确认来源后重试或人工核对此基线。")
+    else:
+        print("⚠ 全绿报告，无失败条目可溯源 command——确认来源为 master 树全量报告。")
     baseline = {
         'baseline_of': 'master',
         'report_format': 'failed-only' if all(not t.get('success') for t in d.get('tests', [{'success': True}])) else 'full',
