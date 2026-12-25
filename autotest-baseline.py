@@ -47,13 +47,20 @@ def save(report_path):
     baseline = {
         'baseline_of': 'master',
         'report_format': 'failed-only' if all(not t.get('success') for t in d.get('tests', [{'success': True}])) else 'full',
-        'source_report': os.path.basename(report_path),
+        'source_report': os.path.abspath(report_path),  # 全路径：防 dev/master 报告混淆
         'source_timestamp': d.get('timestamp'),
         'saved_at': time.strftime('%Y-%m-%d %H:%M:%S'),
         'total': total,
         'tests': tm,
     }
     with open(BASELINE, 'w') as f:
+        if os.path.exists(BASELINE):
+            try:
+                old_total = json.load(open(BASELINE)).get('total')
+                if old_total not in (None, total):
+                    print(f"⚠ 基线 total 变化: {old_total} → {total}（确认测试集真实变化，非拿错另一条线的报告）")
+            except Exception:
+                pass
         json.dump(baseline, f, ensure_ascii=False, indent=1)
     print(f"✓ 基线已存: {BASELINE}")
     print(f"  来源: {d.get('timestamp')} | 测试 {total} 项 | 通过 {total-n_fail} | 失败 {n_fail}")
