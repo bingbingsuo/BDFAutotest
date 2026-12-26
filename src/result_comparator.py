@@ -66,6 +66,16 @@ class ResultComparator:
             "CHECKDATA:BDFOPT:OPTGEOM": 1.1e-4,  # Tolerance for optimized geometry coordinates (all values compared)
             "CHECKDATA:BDFOPT:HESSIAN": 1.1e-4,  # Tolerance for Hessian matrix elements (all values compared)
             "CHECKDATA:BDFOPT:FREQ": 1.0,  # Tolerance for vibrational frequencies (all values compared)
+            # BUG-2026-005 multi-state (MSSM/MECP/CI) scalar anchors, test172-175.
+            # MIXENERGY is an eigenvalue of the SO model Hamiltonian built from
+            # two SCF/TDDFT energies (SCF noise ~1e-7); MIXGAPW1 carries the
+            # raw gap and a weight; STATEGAPFAC carries the CI-PEN gap and
+            # dV/d(de) (last-digit noise 4e-8 observed across identical runs);
+            # HESSASYM is max|H-H^T| and is printed to 4 decimals (0.0000).
+            "CHECKDATA:BDFOPT:MIXENERGY": 1.0e-7,
+            "CHECKDATA:BDFOPT:MIXGAPW1": 1.0e-6,
+            "CHECKDATA:BDFOPT:STATEGAPFAC": 1.0e-6,
+            "CHECKDATA:BDFOPT:HESSASYM": 1.0e-4,
             # EOM-related quantities
             "CHECKDATA:EOMEESO:ECCSD": 1.0e-7,
             "CHECKDATA:EOMIPSO:EXCITEDSTATE": 1.0e-7,
@@ -245,6 +255,8 @@ class ResultComparator:
                         "CHECKDATA:BDFOPT:OPTGEOM",
                         "CHECKDATA:BDFOPT:HESSIAN",
                         "CHECKDATA:BDFOPT:FREQ",
+                        "CHECKDATA:BDFOPT:MIXGAPW1",
+                        "CHECKDATA:BDFOPT:STATEGAPFAC",
                         "CHECKDATA:NMR:NR_GIAO_NMSC",
                         "CHECKDATA:HESS:GS",
                         "CHECKDATA:SOC:ENERGY",
